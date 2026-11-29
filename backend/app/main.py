@@ -9,7 +9,8 @@ from app.core.config import get_settings
 from app.core.database import create_db_and_tables, engine
 from app.models.admin import AdminAction, CourtReport, DeliveryJob  # noqa: F401 — регистрирует модели
 from app.models.court import Court  # noqa: F401 — регистрирует модель в SQLModel.metadata
-from app.routers import admin, courts, photos, reports
+from app.models.events import CourtEvent, EventParticipant, VisitorSession  # noqa: F401 — регистрирует модели
+from app.routers import admin, courts, events, photos, reports, visitor
 from app.services.delivery import DeliveryWorker
 from app.services.telegram import TelegramNotifier
 
@@ -59,9 +60,10 @@ app.add_middleware(
 
 
 @app.middleware("http")
-async def prevent_admin_cache(request: Request, call_next):
+async def prevent_sensitive_cache(request: Request, call_next):
+    # /visitor/ и /events персонализированы (viewer-состояние), поэтому не кешируются.
     response = await call_next(request)
-    if request.url.path.startswith("/admin/"):
+    if request.url.path.startswith(("/admin/", "/visitor/", "/events")):
         response.headers["Cache-Control"] = "no-store"
     return response
 
@@ -72,6 +74,8 @@ app.include_router(photos.router)
 
 app.include_router(courts.router)
 app.include_router(reports.router)
+app.include_router(events.router)
+app.include_router(visitor.router)
 app.include_router(admin.router)
 
 

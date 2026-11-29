@@ -4,6 +4,8 @@ import MapView from './components/MapView'
 import CourtForm from './components/CourtForm'
 import CourtList from './components/CourtList'
 import CourtCard from './components/CourtCard'
+import EventCard from './components/EventCard'
+import EventForm from './components/EventForm'
 import CardSheet from './components/CardSheet'
 import FullScreenLayer from './components/FullScreenLayer'
 import SearchScreen from './components/SearchScreen'
@@ -15,13 +17,17 @@ import Toast from './components/Toast'
 import AdminApp from './components/admin/AdminApp'
 import type { Coordinates } from './components/CourtForm'
 import type { Court } from './services/api'
+import type { EventDetail } from './services/eventsApi'
 import { useMediaQuery } from './hooks/useMediaQuery'
 import { useCourts } from './hooks/useCourts'
+import { refreshEvents, useEvents } from './hooks/useEvents'
 import { useGeolocation, requestGeolocation } from './hooks/useGeolocation'
 import { useCourtUrl } from './hooks/useCourtUrl'
+import { useEventUrl } from './hooks/useEventUrl'
 import { useEscape } from './hooks/useEscape'
 import { showToast } from './hooks/useToast'
 import { distanceHaversine } from './utils/distance'
+import { courtsWithEventToday } from './utils/events'
 import { filterCourts, sortCourts } from './utils/search'
 import { activeFilterCount, applyFilters, availableSurfaces, EMPTY_FILTERS } from './utils/filters'
 import type { CourtFilters } from './utils/filters'
@@ -30,6 +36,8 @@ type Ui =
   | { kind: 'browse' }
   | { kind: 'search' }
   | { kind: 'card'; courtId: number }
+  | { kind: 'event'; eventId: number; courtId: number | null }
+  | { kind: 'eventForm'; courtId: number; eventId: number | null }
   | { kind: 'form'; picking: boolean }
 
 const BROWSE: Ui = { kind: 'browse' }
@@ -49,6 +57,7 @@ function App() {
 function MapApp() {
   const isMobile = useMediaQuery('(max-width: 767px)')
   const { status, courts, retry, add, byId } = useCourts()
+  const events = useEvents()
   const geo = useGeolocation()
   const position = geo.position
 
@@ -76,7 +85,20 @@ function MapApp() {
     return map
   }, [courts, position])
 
-  const filteredCourts = useMemo(() => applyFilters(courts, filters), [courts, filters])
+  // Один производный набор для маркеров и фильтра; null — игры загружаются/недоступны.
+  const eventTodayCourts = useMemo(
+    () => (events.status === 'ready' ? courtsWithEventToday(events.events, new Date()) : null),
+    [events.events, events.status],
+  )
+
+  if (events.status === 'error' && filters.eventToday) {
+    setFilters({ ...filters, eventToday: false })
+  }
+
+  const filteredCourts = useMemo(
+    () => applyFilters(courts, filters, eventTodayCourts),
+    [courts, filters, eventTodayCourts],
+  )
   const surfaces = useMemo(() => availableSurfaces(courts), [courts])
   const filterCount = activeFilterCount(filters)
   const filtersActive = filterCount > 0
@@ -86,15 +108,17 @@ function MapApp() {
   const [filtersUiKind, setFiltersUiKind] = useState(ui.kind)
   if (filtersUiKind !== ui.kind) {
     setFiltersUiKind(ui.kind)
-    if (filtersOpen && (ui.kind === 'card' || ui.kind === 'form')) setFiltersOpen(false)
+    if (filtersOpen && ui.kind !== 'browse' && ui.kind !== 'search') setFiltersOpen(false)
   }
   const resetFilters = useCallback(() => setFilters(EMPTY_FILTERS), [])
   const sortedCourts = useMemo(() => sortCourts(filteredCourts, position), [filteredCourts, position])
   const visibleCourts = useMemo(() => filterCourts(sortedCourts, deferredQuery), [sortedCourts, deferredQuery])
 
-  const selectedId = ui.kind === 'card' ? ui.courtId : null
-  const selectedCourt: Court | null = selectedId != null ? (byId(selectedId) ?? null) : null
-  // The open card's court always stays on the map, even if it fails the filters.
+  const cardCourt: Court | null = ui.kind === 'card' ? (byId(ui.courtId) ?? null) : null
+  const eventCourt: Court | null =
+    ui.kind === 'event' && ui.courtId != null ? (byId(ui.courtId) ?? null) : null
+  // The open card's (or event's) court always stays on the map, even if it fails the filters.
+  const selectedCourt = cardCourt ?? eventCourt
   const mapCourts = useMemo(
     () => (selectedCourt != null && !filteredCourts.includes(selectedCourt) ? [...filteredCourts, selectedCourt] : filteredCourts),
     [filteredCourts, selectedCourt],
@@ -104,14 +128,61 @@ function MapApp() {
 
   const selectCourt = useCallback((id: number) => setUi({ kind: 'card', courtId: id }), [])
   const closeCard = useCallback(() => setUi((u) => (u.kind === 'card' ? BROWSE : u)), [])
+  const openEvent = useCallback(
+    (eventId: number, courtId: number | null) => setUi({ kind: 'event', eventId, courtId }),
+    [],
+  )
+  const openEventDeepLink = useCallback((eventId: number) => openEvent(eventId, null), [openEvent])
+  const closeEvent = useCallback(() => setUi((u) => (u.kind === 'event' ? BROWSE : u)), [])
+  const backFromEvent = useCallback(
+    () =>
+      setUi((u) => {
+        if (u.kind !== 'event') return u
+        // Если список площадок недоступен, возвращаться некуда — сразу на карту.
+        return u.courtId != null && byId(u.courtId) != null ? { kind: 'card', courtId: u.courtId } : BROWSE
+      }),
+    [byId],
+  )
+  const resolveEventCourt = useCallback(
+    (courtId: number) => setUi((u) => (u.kind === 'event' && u.courtId == null ? { ...u, courtId } : u)),
+    [],
+  )
+  const openEventForm = useCallback((courtId: number) => setUi({ kind: 'eventForm', courtId, eventId: null }), [])
+  const editEvent = useCallback(
+    (courtId: number, eventId: number) => setUi({ kind: 'eventForm', courtId, eventId }),
+    [],
+  )
+  const cancelEventForm = useCallback(
+    () =>
+      setUi((u) => {
+        if (u.kind !== 'eventForm') return u
+        return u.eventId != null
+          ? { kind: 'event', eventId: u.eventId, courtId: u.courtId }
+          : { kind: 'card', courtId: u.courtId }
+      }),
+    [],
+  )
+  const handleEventSaved = useCallback(
+    (detail: EventDetail) => {
+      const created = ui.kind === 'eventForm' && ui.eventId == null
+      setUi({ kind: 'event', eventId: detail.id, courtId: detail.court_id })
+      refreshEvents()
+      showToast(created ? 'Игра создана' : 'Игра обновлена')
+    },
+    [ui],
+  )
   const openSearch = useCallback(() => setUi({ kind: 'search' }), [])
   const closeSearch = useCallback(() => setUi((u) => (u.kind === 'search' ? BROWSE : u)), [])
 
   useCourtUrl({
-    selectedId,
+    selectedId: ui.kind === 'card' ? ui.courtId : null,
     ready: status === 'ready',
     exists: useCallback((id: number) => byId(id) != null, [byId]),
     onOpen: selectCourt,
+  })
+  useEventUrl({
+    selectedId: ui.kind === 'event' ? ui.eventId : null,
+    onOpen: openEventDeepLink,
   })
 
   const startAdd = useCallback(() => {
@@ -156,19 +227,23 @@ function MapApp() {
   )
 
   const handleEmptyTap = useCallback(() => {
-    if (isMobile) closeCard()
-  }, [isMobile, closeCard])
+    if (isMobile) {
+      closeCard()
+      closeEvent()
+    }
+  }, [isMobile, closeCard, closeEvent])
 
   const handleQueryChange = useCallback(
     (value: string) => {
       setQuery(value)
       // Typing on desktop while a card is shown goes back to the results list.
       closeCard()
+      closeEvent()
     },
-    [closeCard],
+    [closeCard, closeEvent],
   )
 
-  useEscape(!isMobile && ui.kind === 'card', closeCard)
+  useEscape(!isMobile && (ui.kind === 'card' || ui.kind === 'event'), ui.kind === 'card' ? closeCard : backFromEvent)
 
   const locating = pick == null && geo.status === 'locating'
   const locationFailed = pick == null && (geo.status === 'denied' || geo.status === 'unavailable')
@@ -198,6 +273,8 @@ function MapApp() {
       onChange={setFilters}
       onReset={resetFilters}
       onClose={closeFilters}
+      eventsStatus={events.status}
+      onRetryEvents={events.retry}
     />
   )
 
@@ -211,6 +288,31 @@ function MapApp() {
       onCancel={cancelAdd}
     />
   )
+
+  const eventCard =
+    ui.kind === 'event' ? (
+      <EventCard
+        eventId={ui.eventId}
+        court={eventCourt}
+        onBack={backFromEvent}
+        onClose={closeEvent}
+        onEdit={() => {
+          if (ui.courtId != null) editEvent(ui.courtId, ui.eventId)
+        }}
+        onCourtResolved={resolveEventCourt}
+      />
+    ) : null
+
+  const eventForm =
+    ui.kind === 'eventForm' ? (
+      <EventForm
+        courtId={ui.courtId}
+        court={byId(ui.courtId) ?? null}
+        eventId={ui.eventId}
+        onSaved={handleEventSaved}
+        onCancel={cancelEventForm}
+      />
+    ) : null
 
   const toastBottom = isMobile
     ? selectedCourt != null
@@ -232,23 +334,35 @@ function MapApp() {
             {/* Kept mounted (hidden) while a card or form is shown, so scroll position persists. */}
             <div
               className="side-panel__pane side-panel__list"
-              hidden={ui.kind === 'card' || ui.kind === 'form'}
+              hidden={ui.kind !== 'browse' && ui.kind !== 'search'}
             >
               <CourtList {...listProps} />
             </div>
 
-            {selectedCourt != null && (
-              <div key={selectedCourt.id} className="side-panel__pane side-panel__card">
+            {cardCourt != null && (
+              <div key={cardCourt.id} className="side-panel__pane side-panel__card">
                 <button type="button" className="btn btn-ghost side-panel__back" onClick={closeCard}>
                   <ArrowLeft size={18} aria-hidden="true" />К списку
                 </button>
                 <CourtCard
-                  court={selectedCourt}
+                  court={cardCourt}
                   layout="panel"
-                  distanceKm={selectedCourt.id != null ? (distances?.get(selectedCourt.id) ?? null) : null}
+                  distanceKm={cardCourt.id != null ? (distances?.get(cardCourt.id) ?? null) : null}
+                  onOpenEvent={(eventId) => openEvent(eventId, cardCourt.id ?? null)}
+                  onCreateEvent={() => {
+                    if (cardCourt.id != null) openEventForm(cardCourt.id)
+                  }}
                 />
               </div>
             )}
+
+            {eventCard != null && (
+              <div key={`event-${ui.kind === 'event' ? ui.eventId : 0}`} className="side-panel__pane side-panel__card">
+                {eventCard}
+              </div>
+            )}
+
+            {eventForm != null && <div className="side-panel__pane side-panel__form">{eventForm}</div>}
 
             {ui.kind === 'form' && <div className="side-panel__pane side-panel__form">{form}</div>}
           </SidePanel>
@@ -258,6 +372,7 @@ function MapApp() {
           courts={mapCourts}
           position={position}
           selectedCourt={selectedCourt}
+          eventTodayCourts={eventTodayCourts}
           addMode={addMode}
           pick={pick}
           isMobile={isMobile}
@@ -272,7 +387,7 @@ function MapApp() {
 
       {isMobile && (
         <>
-          {!picking && ui.kind !== 'form' && (
+          {!picking && ui.kind !== 'form' && ui.kind !== 'eventForm' && (
             <div className="mobile-search">
               <SearchField
                 variant="float"
@@ -294,19 +409,38 @@ function MapApp() {
 
           {filtersOpen && filterPanel('sheet')}
 
-          {selectedCourt != null && (
+          {(cardCourt != null || ui.kind === 'event') && (
             <CardSheet
-              label="Карточка площадки"
-              resetKey={selectedCourt.id ?? 0}
-              onClose={closeCard}
+              label={ui.kind === 'event' ? 'Карточка игры' : 'Карточка площадки'}
+              resetKey={ui.kind === 'event' ? `event-${ui.eventId}` : (cardCourt?.id ?? 0)}
+              onClose={ui.kind === 'event' ? closeEvent : closeCard}
               onHeightChange={setSheetHeight}
             >
-              <CourtCard
-                court={selectedCourt}
-                layout="sheet"
-                distanceKm={selectedCourt.id != null ? (distances?.get(selectedCourt.id) ?? null) : null}
-              />
+              {ui.kind === 'event'
+                ? eventCard
+                : cardCourt != null
+                  ? (
+                      <CourtCard
+                        court={cardCourt}
+                        layout="sheet"
+                        distanceKm={cardCourt.id != null ? (distances?.get(cardCourt.id) ?? null) : null}
+                        onOpenEvent={(eventId) => openEvent(eventId, cardCourt.id ?? null)}
+                        onCreateEvent={() => {
+                          if (cardCourt.id != null) openEventForm(cardCourt.id)
+                        }}
+                      />
+                    )
+                  : null}
             </CardSheet>
+          )}
+
+          {eventForm != null && (
+            <FullScreenLayer
+              label={ui.kind === 'eventForm' && ui.eventId != null ? 'Изменить игру' : 'Новая игра'}
+              onClose={cancelEventForm}
+            >
+              {eventForm}
+            </FullScreenLayer>
           )}
 
           {/* Stays mounted while picking a point: keeps the form's input and its history entry. */}

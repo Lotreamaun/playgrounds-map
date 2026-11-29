@@ -41,6 +41,15 @@ class Settings:
         self.REPORT_MAX_PER_WINDOW: int = int(os.getenv("REPORT_MAX_PER_WINDOW", "5"))
         self.REPORT_WINDOW_SECONDS: int = int(os.getenv("REPORT_WINDOW_SECONDS", "600"))
 
+        # Лимиты событий (add-court-events): создания игр, изменения участия
+        # и создание браузерных сессий — на IP за скользящее окно.
+        self.EVENT_MAX_PER_WINDOW: int = int(os.getenv("EVENT_MAX_PER_WINDOW", "5"))
+        self.EVENT_WINDOW_SECONDS: int = int(os.getenv("EVENT_WINDOW_SECONDS", "600"))
+        self.PARTICIPATION_MAX_PER_WINDOW: int = int(os.getenv("PARTICIPATION_MAX_PER_WINDOW", "30"))
+        self.PARTICIPATION_WINDOW_SECONDS: int = int(os.getenv("PARTICIPATION_WINDOW_SECONDS", "600"))
+        self.VISITOR_SESSION_MAX_PER_WINDOW: int = int(os.getenv("VISITOR_SESSION_MAX_PER_WINDOW", "10"))
+        self.VISITOR_SESSION_WINDOW_SECONDS: int = int(os.getenv("VISITOR_SESSION_WINDOW_SECONDS", "600"))
+
 
 @lru_cache
 def get_settings() -> Settings:

@@ -17,7 +17,8 @@ settings = get_settings()
 _PHOTO_NAME = re.compile(r"^[0-9a-f]{32}\.(jpg|png)$")
 
 
-@router.api_route("/{filename}", methods=["GET", "HEAD"])
+@router.get("/{filename}")
+@router.head("/{filename}")
 def get_photo(filename: str, session: Session = Depends(get_session)) -> FileResponse:
     if not _PHOTO_NAME.fullmatch(filename):
         raise HTTPException(status_code=404, detail="photo not found")

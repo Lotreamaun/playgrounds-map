@@ -8,9 +8,10 @@ export interface CourtFilters {
   lit: boolean
   covered: boolean
   surfaces: string[]
+  eventToday: boolean
 }
 
-export const EMPTY_FILTERS: CourtFilters = { condition: 'any', lit: false, covered: false, surfaces: [] }
+export const EMPTY_FILTERS: CourtFilters = { condition: 'any', lit: false, covered: false, surfaces: [], eventToday: false }
 
 const ACCEPTED_CONDITIONS: Record<ConditionFilter, readonly string[] | null> = {
   any: null,
@@ -19,7 +20,11 @@ const ACCEPTED_CONDITIONS: Record<ConditionFilter, readonly string[] | null> = {
 }
 
 /** Groups combine with AND; surfaces inside their group combine with OR. */
-export function applyFilters(courts: Court[], filters: CourtFilters): Court[] {
+export function applyFilters(
+  courts: Court[],
+  filters: CourtFilters,
+  eventTodayCourts: ReadonlySet<number> | null = null,
+): Court[] {
   if (activeFilterCount(filters) === 0) return courts
   const conditions = ACCEPTED_CONDITIONS[filters.condition]
   return courts.filter((c) => {
@@ -27,6 +32,8 @@ export function applyFilters(courts: Court[], filters: CourtFilters): Court[] {
     if (filters.lit && c.has_lighting !== true) return false
     if (filters.covered && c.is_covered !== true) return false
     if (filters.surfaces.length > 0 && !filters.surfaces.includes(c.surface)) return false
+    // Игры загружаются/недоступны (null): фильтр не прячет площадки и не даёт ложный пустой список.
+    if (filters.eventToday && eventTodayCourts != null && (c.id == null || !eventTodayCourts.has(c.id))) return false
     return true
   })
 }
@@ -37,7 +44,8 @@ export function activeFilterCount(filters: CourtFilters): number {
     (filters.condition !== 'any' ? 1 : 0) +
     (filters.lit ? 1 : 0) +
     (filters.covered ? 1 : 0) +
-    (filters.surfaces.length > 0 ? 1 : 0)
+    (filters.surfaces.length > 0 ? 1 : 0) +
+    (filters.eventToday ? 1 : 0)
   )
 }
 

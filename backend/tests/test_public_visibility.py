@@ -79,7 +79,9 @@ def test_unpublish_photo_closes_old_file_link(client, admin_client, create_court
     photo_url = court["photo_url"]
     assert photo_url is not None
 
-    # До снятия файл выдаётся по старой ссылке.
+    # До снятия старая ссылка поддерживает GET и HEAD.
+    head = client.head(photo_url)
+    assert head.status_code == 200
     before = client.get(photo_url)
     assert before.status_code == 200
     assert before.content == photo_bytes
@@ -114,6 +116,17 @@ def test_unknown_photo_name_returns_404(client):
     assert client.get("/photos/deadbeef.jpg").status_code == 404
     assert client.get("/photos/../../etc/passwd").status_code == 404
     assert client.get("/photos/not-hex-name.png").status_code == 404
+
+
+def test_openapi_operation_ids_are_unique(client):
+    spec = client.get("/openapi.json").json()
+    operation_ids = [
+        operation["operationId"]
+        for path in spec["paths"].values()
+        for operation in path.values()
+        if "operationId" in operation
+    ]
+    assert len(operation_ids) == len(set(operation_ids))
 
 
 def test_create_court_rejects_out_of_range_coordinates(client):
