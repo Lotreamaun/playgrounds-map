@@ -3,7 +3,10 @@ import { useEffect, useRef, useState } from 'react'
 const PARAM = 'court'
 
 function readInitialId(): number | null {
-  const raw = new URLSearchParams(window.location.search).get(PARAM)
+  const params = new URLSearchParams(window.location.search)
+  // Ссылка на игру главнее: useEventUrl откроет её и уберёт конфликтующий court.
+  if (params.has('event')) return null
+  const raw = params.get(PARAM)
   if (raw == null || raw === '') return null
   const id = Number(raw)
   return Number.isInteger(id) ? id : null
@@ -16,8 +19,9 @@ function writeUrl(id: number | null) {
     if (current == null) return
     url.searchParams.delete(PARAM)
   } else {
-    if (current === String(id)) return
+    if (current === String(id) && !url.searchParams.has('event')) return
     url.searchParams.set(PARAM, String(id))
+    url.searchParams.delete('event')
   }
   // Only replaceState: history entries are owned by the full-screen layers.
   window.history.replaceState(window.history.state, '', url)

@@ -70,6 +70,8 @@ interface MapViewProps {
   courts: Court[]
   position: GeoPosition | null
   selectedCourt: Court | null
+  /** Площадки с будущей игрой сегодня; null, пока игры не загружены. */
+  eventTodayCourts: ReadonlySet<number> | null
   addMode: boolean
   pick: Coordinates | null
   isMobile: boolean
@@ -92,6 +94,7 @@ function MapScene({
   courts,
   position,
   selectedCourt,
+  eventTodayCourts,
   addMode,
   pick,
   isMobile,
@@ -238,12 +241,13 @@ function MapScene({
             name={court.name ?? null}
             selected={selectedId != null && court.id === selectedId}
             addMode={addMode}
+            hasEventToday={court.id != null && (eventTodayCourts?.has(court.id) ?? false)}
             onSelect={handleMarkerSelect}
           />
         </YMapMarker>
       )
     },
-    [YMapMarker, selectedId, addMode, handleMarkerSelect],
+    [YMapMarker, selectedId, addMode, eventTodayCourts, handleMarkerSelect],
   )
 
   const renderCluster = useCallback(

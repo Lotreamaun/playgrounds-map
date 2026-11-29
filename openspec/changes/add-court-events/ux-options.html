@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CourtMap — UX событий</title>
+<style>
+  :root {
+    --ink: var(--foreground);
+    --sub: var(--muted-foreground);
+    --line: var(--border);
+    --panel: var(--card);
+    --soft: var(--secondary);
+    --accent: var(--primary);
+    --accent-ink: var(--primary-foreground);
+    --good: var(--success);
+    --phone-bg: #121214;
+    --phone-surface: #1b1b1e;
+    --phone-soft: #26262a;
+    --phone-line: #34343a;
+    --phone-text: #f4f4f5;
+    --phone-sub: #a1a1aa;
+    --phone-accent: #e4e4e7;
+    --phone-accent-ink: #18181b;
+    --sport: #c56a3d;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: transparent; }
+  body { color: var(--ink); font: 14px/1.45 var(--font-sans); }
+  h1, h2, h3, p { margin: 0; }
+  h2 { font-size: 19px; line-height: 1.25; }
+  h3 { font-size: 15px; }
+  .lead { margin: 6px 0 18px; color: var(--sub); max-width: 660px; }
+  .section { margin-top: 26px; }
+  .section-head { display: flex; align-items: end; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+  .section-note { color: var(--sub); font-size: 12px; }
+  .tag { display: inline-flex; align-items: center; min-height: 24px; padding: 2px 9px; border-radius: 999px; background: var(--soft); color: var(--sub); font-size: 11px; font-weight: 650; }
+  .tag--recommended { background: var(--accent); color: var(--accent-ink); }
+  .current { display: grid; grid-template-columns: 196px 1fr; gap: 20px; align-items: center; }
+  .current-shot { width: 196px; height: 424px; object-fit: cover; object-position: top; border: 1px solid var(--line); border-radius: 24px; box-shadow: 0 8px 28px #0002; }
+  .current-points { display: grid; gap: 10px; }
+  .point { display: grid; grid-template-columns: 24px 1fr; gap: 8px; }
+  .point-num { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--soft); color: var(--sub); font-size: 11px; font-weight: 700; }
+  .point strong { display: block; margin-bottom: 2px; }
+  .point span { color: var(--sub); font-size: 12px; }
+  .options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .option { min-width: 0; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); }
+  .option--recommended { border-color: var(--accent); }
+  .option-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 8px; }
+  .option-letter { color: var(--sub); font-size: 11px; font-weight: 750; }
+  .option p { margin-top: 7px; color: var(--sub); font-size: 11px; }
+  .mini { position: relative; height: 212px; margin-top: 10px; overflow: hidden; border-radius: 15px; background: #202a32; color: var(--phone-text); }
+  .mini-map { height: 65px; padding: 8px; background: linear-gradient(135deg, #293842, #1d2924); font-size: 8px; color: #b6c3cb; }
+  .mini-search { height: 18px; padding: 0 6px; border-radius: 9px; background: #151619; color: #92969e; line-height: 18px; }
+  .mini-pin { display: inline-grid; place-items: center; width: 22px; height: 22px; margin: 15px 0 0 70%; border: 2px solid white; border-radius: 50%; background: var(--sport); color: white; font-size: 11px; }
+  .mini-sheet { min-height: 147px; padding: 9px; border-radius: 13px 13px 0 0; background: var(--phone-surface); }
+  .mini-handle { width: 24px; height: 3px; margin: -3px auto 8px; border-radius: 2px; background: var(--phone-line); }
+  .mini-title { font-size: 11px; font-weight: 700; }
+  .mini-sub { margin-top: 3px; color: var(--phone-sub); font-size: 8px; }
+  .mini-event { margin-top: 8px; padding: 8px; border-radius: 8px; background: var(--phone-soft); }
+  .mini-event strong { display: block; font-size: 9px; }
+  .mini-event-row { display: flex; align-items: center; justify-content: space-between; gap: 5px; margin-top: 5px; color: var(--phone-sub); font-size: 8px; }
+  .mini-button { display: grid; place-items: center; min-height: 25px; margin-top: 8px; border-radius: 6px; background: var(--phone-accent); color: var(--phone-accent-ink); font-size: 9px; font-weight: 700; }
+  .mini-button--ghost { border: 1px solid var(--phone-line); background: transparent; color: var(--phone-text); }
+  .mini-full { position: absolute; inset: 15px 0 0; padding: 12px; border-radius: 15px 15px 0 0; background: var(--phone-surface); }
+  .mini-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; margin-top: 8px; padding: 3px; border-radius: 8px; background: var(--phone-soft); color: var(--phone-sub); font-size: 8px; text-align: center; }
+  .mini-tabs span { padding: 4px; }
+  .mini-tabs .active { border-radius: 6px; background: var(--phone-accent); color: var(--phone-accent-ink); }
+  .pros { margin-top: 9px !important; }
+  .pros b { color: var(--good); font-weight: 650; }
+  .flow { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  .flow-item { min-width: 0; }
+  .flow-label { display: flex; align-items: center; gap: 7px; margin-bottom: 8px; font-size: 12px; font-weight: 650; }
+  .flow-step { display: grid; place-items: center; flex: none; width: 22px; height: 22px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); font-size: 10px; }
+  .phone { position: relative; height: 448px; overflow: hidden; border: 1px solid var(--line); border-radius: 24px; background: #23313a; box-shadow: 0 5px 18px #0001; color: var(--phone-text); font-family: 'Commissioner Variable', system-ui, sans-serif; }
+  .phone-map { position: relative; height: 116px; padding: 10px; background: linear-gradient(145deg, #263641, #1c2c26); }
+  .phone-map::before, .phone-map::after { content: ''; position: absolute; height: 1px; background: #62727b66; transform: rotate(-26deg); }
+  .phone-map::before { top: 56px; left: -10px; width: 250px; }
+  .phone-map::after { top: 36px; left: 30px; width: 180px; transform: rotate(35deg); }
+  .phone-search { position: relative; z-index: 1; height: 24px; padding: 0 8px; border-radius: 12px; background: #141517; color: #92969e; font-size: 8px; line-height: 24px; box-shadow: 0 2px 5px #0004; }
+  .phone-pin { position: absolute; z-index: 1; top: 62px; left: 58%; display: grid; place-items: center; width: 30px; height: 30px; border: 3px solid white; border-radius: 50%; background: var(--sport); font-size: 14px; }
+  .event-dot { position: absolute; top: -4px; right: -5px; display: grid; place-items: center; width: 15px; height: 15px; border: 2px solid white; border-radius: 50%; background: var(--phone-accent); color: var(--phone-accent-ink); font-size: 8px; }
+  .phone-sheet { position: absolute; inset: 93px 0 0; padding: 9px 12px 12px; border-radius: 18px 18px 0 0; background: var(--phone-surface); }
+  .phone-handle { width: 30px; height: 4px; margin: 0 auto 10px; border-radius: 2px; background: var(--phone-line); }
+  .phone-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+  .phone-title { font-size: 15px; font-weight: 750; line-height: 1.2; }
+  .phone-photo { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 9px; background: #c56a3d55; color: #f2b18f; font-size: 22px; }
+  .event-card { margin-top: 12px; padding: 11px; border: 1px solid #45454d; border-radius: 11px; background: var(--phone-soft); }
+  .event-card__top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+  .event-time { color: var(--phone-text); font-size: 12px; font-weight: 750; }
+  .event-format { color: var(--phone-sub); font-size: 9px; }
+  .event-count { margin-top: 8px; font-size: 17px; font-weight: 750; }
+  .event-count small { color: var(--phone-sub); font-size: 9px; font-weight: 500; }
+  .progress { height: 5px; margin-top: 6px; overflow: hidden; border-radius: 3px; background: #414149; }
+  .progress span { display: block; width: 80%; height: 100%; border-radius: inherit; background: var(--phone-accent); }
+  .event-open { margin-top: 8px; color: var(--phone-text); font-size: 9px; font-weight: 650; }
+  .court-summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; margin-top: 10px; }
+  .court-fact { padding: 7px; border-radius: 8px; background: var(--phone-soft); color: var(--phone-sub); font-size: 7px; }
+  .court-fact strong { display: block; margin-top: 3px; color: var(--phone-text); font-size: 9px; }
+  .phone-secondary { display: grid; place-items: center; min-height: 31px; margin-top: 10px; border: 1px solid var(--phone-line); border-radius: 8px; color: var(--phone-text); font-size: 9px; font-weight: 650; }
+  .phone-back { color: var(--phone-sub); font-size: 9px; }
+  .event-kicker { margin-top: 13px; color: var(--phone-sub); font-size: 9px; }
+  .event-title { margin-top: 3px; font-size: 19px; font-weight: 750; }
+  .event-big-count { display: flex; align-items: baseline; gap: 5px; margin-top: 12px; }
+  .event-big-count strong { font-size: 27px; }
+  .event-big-count span { color: var(--phone-sub); font-size: 11px; }
+  .event-comment { margin-top: 12px; padding: 9px; border-radius: 8px; background: var(--phone-soft); color: var(--phone-text); font-size: 9px; }
+  .participants { margin-top: 12px; }
+  .participants-title { color: var(--phone-sub); font-size: 9px; font-weight: 650; }
+  .people { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; }
+  .person { padding: 4px 7px; border-radius: 999px; background: var(--phone-soft); color: var(--phone-text); font-size: 8px; }
+  .phone-cta { position: absolute; right: 12px; bottom: 12px; left: 12px; display: grid; grid-template-columns: 1fr 34px; gap: 7px; padding-top: 9px; border-top: 1px solid var(--phone-line); background: var(--phone-surface); }
+  .phone-primary { display: grid; place-items: center; min-height: 38px; border-radius: 9px; background: var(--phone-accent); color: var(--phone-accent-ink); font-size: 11px; font-weight: 750; }
+  .phone-share { display: grid; place-items: center; border: 1px solid var(--phone-line); border-radius: 9px; font-size: 14px; }
+  .form-title { margin-top: 12px; font-size: 17px; font-weight: 750; }
+  .form-court { margin-top: 3px; color: var(--phone-sub); font-size: 9px; }
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-top: 12px; }
+  .field { margin-top: 10px; }
+  .form-grid .field { margin-top: 0; }
+  .field-label { display: block; margin-bottom: 5px; color: var(--phone-sub); font-size: 8px; font-weight: 650; }
+  .field-value { display: flex; align-items: center; justify-content: space-between; min-height: 33px; padding: 0 9px; border: 1px solid var(--phone-line); border-radius: 8px; color: var(--phone-text); font-size: 10px; }
+  .segments { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; padding: 3px; border-radius: 9px; background: var(--phone-soft); }
+  .segment { display: grid; place-items: center; min-height: 29px; border-radius: 7px; color: var(--phone-sub); font-size: 9px; }
+  .segment.active { background: var(--phone-accent); color: var(--phone-accent-ink); font-weight: 700; }
+  .stepper { display: grid; grid-template-columns: 32px 1fr 32px; align-items: center; min-height: 34px; border: 1px solid var(--phone-line); border-radius: 8px; text-align: center; font-size: 12px; }
+  .stepper strong { font-size: 14px; }
+  .form-note { margin-top: 10px; color: var(--phone-sub); font-size: 8px; }
+  .decisions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .decision { padding: 12px; border-radius: var(--radius); background: var(--soft); }
+  .decision strong { display: block; margin-bottom: 4px; font-size: 12px; }
+  .decision span { color: var(--sub); font-size: 11px; }
+  .footnote { margin-top: 16px; color: var(--sub); font-size: 11px; }
+  @media (max-width: 560px) {
+    .current { grid-template-columns: 150px 1fr; gap: 12px; }
+    .current-shot { width: 150px; height: 325px; border-radius: 18px; }
+    .options, .flow, .decisions { grid-template-columns: 1fr; }
+    .option { display: grid; grid-template-columns: 1fr 130px; gap: 10px; }
+    .option .mini { grid-column: 2; grid-row: 1 / span 3; }
+    .flow { gap: 20px; }
+    .phone { width: min(250px, 100%); margin: 0 auto; }
+  }
+</style>
+</head>
+<body>
+  <h2>События в текущем CourtMap</h2>
+  <p class="lead">Сохраняем карту, нижнюю шторку на телефоне, боковую панель на desktop, нейтральные поверхности и Phosphor-иконки. Не добавляем ещё одну постоянную вкладку без необходимости.</p>
+
+  <section class="section">
+    <div class="section-head"><h2>Что есть сейчас</h2><span class="section-note">реальный production UI</span></div>
+    <div class="current">
+      <img class="current-shot" src="/Users/lotreamaun/.t3/userdata/browser-artifacts/browser-screenshot-hizm-xjs6-o8dd-gw-1a-dockhost-net-mx1obya1-3d0df3da.png" alt="Текущая мобильная карточка площадки CourtMap">
+      <div class="current-points">
+        <div class="point"><span class="point-num">1</span><div><strong>Карточка уже плотная</strong><span>Фото, состояние, три характеристики, адрес и маршрут занимают почти всю шторку.</span></div></div>
+        <div class="point"><span class="point-num">2</span><div><strong>Игры нельзя просто дописать вниз</strong><span>Ближайшая игра и запись оказались бы под прокруткой — главный сценарий стал бы незаметным.</span></div></div>
+        <div class="point"><span class="point-num">3</span><div><strong>Нужен приоритет ближайшей игры</strong><span>Предлагаю показывать её сразу под названием площадки. Остальные сведения о площадке остаются ниже.</span></div></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="section-head"><h2>Три варианта навигации</h2><span class="section-note">одна и та же задача: открыть игру</span></div>
+    <div class="options">
+      <article class="option option--recommended">
+        <div class="option-top"><span class="option-letter">A · В КОНТЕКСТЕ КАРТЫ</span><span class="tag tag--recommended">рекомендую</span></div>
+        <h3>Игра внутри шторки</h3>
+        <div class="mini">
+          <div class="mini-map"><div class="mini-search">Поиск площадки</div><span class="mini-pin">🏀</span></div>
+          <div class="mini-sheet"><div class="mini-handle"></div><div class="mini-title">Олимпийский парк</div><div class="mini-event"><strong>Сегодня · 19:00 · 5×5</strong><div class="mini-event-row"><span>Идут 8 из 10</span><span>›</span></div></div><div class="mini-sub">Резина · Улица · Свет</div></div>
+        </div>
+        <p class="pros"><b>Плюс:</b> минимум новых паттернов, карта видна, легко вернуться к площадке.</p>
+        <p><b>Минус:</b> список участников требует прокрутки внутри шторки.</p>
+      </article>
+      <article class="option">
+        <div class="option-top"><span class="option-letter">B · ФОКУС НА ИГРЕ</span></div>
+        <h3>Отдельный экран события</h3>
+        <div class="mini">
+          <div class="mini-map"><div class="mini-search">Поиск площадки</div><span class="mini-pin">🏀</span></div>
+          <div class="mini-full"><div class="mini-sub">← Олимпийский парк</div><div class="mini-title" style="margin-top:12px">Сегодня · 19:00</div><div class="mini-sub">Баскетбол 5×5</div><div class="mini-event"><strong>8 из 10 игроков</strong><div class="mini-event-row"><span>Ещё 2 до целевого состава</span></div></div><div class="mini-button">Иду</div></div>
+        </div>
+        <p class="pros"><b>Плюс:</b> крупная карточка, удобная для ссылки из мессенджера и длинного списка.</p>
+        <p><b>Минус:</b> карта исчезает; больше переходов и состояний навигации.</p>
+      </article>
+      <article class="option">
+        <div class="option-top"><span class="option-letter">C · СНАЧАЛА ИГРЫ</span></div>
+        <h3>Отдельная лента игр</h3>
+        <div class="mini">
+          <div class="mini-map"><div class="mini-search">Поиск площадки</div><span class="mini-pin">🏀</span></div>
+          <div class="mini-full"><div class="mini-tabs"><span>Площадки</span><span class="active">Игры</span></div><div class="mini-event"><strong>Сегодня · 19:00</strong><div class="mini-sub">Олимпийский парк · 5×5</div><div class="mini-event-row"><span>8 из 10</span><span>›</span></div></div><div class="mini-event"><strong>Завтра · 18:30</strong><div class="mini-sub">Парк Победы · 3×3</div><div class="mini-event-row"><span>4 из 6</span><span>›</span></div></div></div>
+        </div>
+        <p class="pros"><b>Плюс:</b> лучший обзор всех игр для человека, который ищет компанию.</p>
+        <p><b>Минус:</b> новый раздел и больше scope. Для MVP можно добавить позже.</p>
+      </article>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="section-head"><h2>Вариант A: основной пользовательский путь</h2><span class="section-note">3 состояния мобильного UI</span></div>
+    <div class="flow">
+      <div class="flow-item">
+        <div class="flow-label"><span class="flow-step">1</span>Ближайшая игра видна сразу</div>
+        <div class="phone">
+          <div class="phone-map"><div class="phone-search">Поиск площадки</div><span class="phone-pin">🏀<span class="event-dot">●</span></span></div>
+          <div class="phone-sheet"><div class="phone-handle"></div><div class="phone-head"><div class="phone-title">Олимпийский парк</div><div class="phone-photo">▦</div></div>
+            <div class="event-card"><div class="event-card__top"><span class="event-time">Сегодня · 19:00</span><span class="event-format">5×5</span></div><div class="event-count">8 из 10 <small>игроков</small></div><div class="progress"><span></span></div><div class="event-open">Подробнее и записаться →</div></div>
+            <div class="court-summary"><div class="court-fact">Покрытие<strong>Резина</strong></div><div class="court-fact">Площадка<strong>Улица</strong></div><div class="court-fact">Освещение<strong>Есть</strong></div></div><div class="phone-secondary">＋ Создать игру</div>
+          </div>
+        </div>
+      </div>
+      <div class="flow-item">
+        <div class="flow-label"><span class="flow-step">2</span>Запись — одним понятным CTA</div>
+        <div class="phone">
+          <div class="phone-map"><div class="phone-search">Поиск площадки</div><span class="phone-pin">🏀<span class="event-dot">●</span></span></div>
+          <div class="phone-sheet"><div class="phone-handle"></div><div class="phone-back">← Олимпийский парк</div><div class="event-kicker">Сегодня · 19:00</div><div class="event-title">Баскетбол 5×5</div><div class="event-big-count"><strong>8 из 10</strong><span>· ещё 2 до состава</span></div><div class="progress"><span></span></div><div class="event-comment">«Уровень любой. Мяч есть. Встречаемся у основного кольца».</div><div class="participants"><div class="participants-title">УЧАСТНИКИ</div><div class="people"><span class="person">Вы?</span><span class="person">Алекс</span><span class="person">Nika</span><span class="person">Георгий</span><span class="person">+5</span></div></div><div class="phone-cta"><div class="phone-primary">Иду</div><div class="phone-share">↗</div></div>
+          </div>
+        </div>
+      </div>
+      <div class="flow-item">
+        <div class="flow-label"><span class="flow-step">3</span>Создание — короткая форма</div>
+        <div class="phone">
+          <div class="phone-sheet" style="inset:0"><div class="phone-back">← Отмена</div><div class="form-title">Новая игра</div><div class="form-court">Олимпийский парк</div><div class="form-grid"><div class="field"><span class="field-label">ДАТА</span><div class="field-value">Сегодня <span>⌄</span></div></div><div class="field"><span class="field-label">ВРЕМЯ</span><div class="field-value">19:00 <span>⌄</span></div></div></div><div class="field"><span class="field-label">ФОРМАТ</span><div class="segments"><span class="segment">3×3</span><span class="segment active">5×5</span><span class="segment">Свободная</span></div></div><div class="field"><span class="field-label">СКОЛЬКО НУЖНО ИГРОКОВ</span><div class="stepper"><span>−</span><strong>10</strong><span>＋</span></div></div><div class="field"><span class="field-label">КОММЕНТАРИЙ · НЕОБЯЗАТЕЛЬНО</span><div class="field-value" style="color:var(--phone-sub)">Уровень, мяч, где встретиться…</div></div><div class="form-note">Организатор автоматически попадает в список участников.</div><div class="phone-cta" style="grid-template-columns:1fr"><div class="phone-primary">Создать игру</div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="section-head"><h2>UX-решения, заложенные в макет</h2></div>
+    <div class="decisions">
+      <div class="decision"><strong>Без случайной записи</strong><span>В превью только переход к деталям. «Иду» находится в карточке игры, где видны время и состав.</span></div>
+      <div class="decision"><strong>Обратная навигация</strong><span>Из игры — назад к площадке. Ссылка `?event=` открывает игру, а карта центрируется на её площадке.</span></div>
+      <div class="decision"><strong>Спортивный цвет сохраняется</strong><span>На маркер добавляется небольшой значок игры сегодня; оранжевый баскетбольный пин не заменяется новым цветом.</span></div>
+    </div>
+    <p class="footnote">Desktop использует тот же путь в существующей панели 380 px. Создание игры на телефоне — полноэкранная форма по аналогии с добавлением площадки; просмотр игры остаётся в шторке.</p>
+  </section>
+</body>
+</html>

@@ -1,11 +1,12 @@
 import { useEffect, useRef } from 'react'
 import type { PointerEvent as ReactPointerEvent, ReactNode } from 'react'
-import { Check, House } from '@phosphor-icons/react'
+import { Calendar, Check, House } from '@phosphor-icons/react'
 import LightIcon from './LightIcon'
 import OptionGroup from './OptionGroup'
 import { FILTER_PANEL_ID } from './FilterButton'
 import { useEscape } from '../hooks/useEscape'
 import { useHistoryLayer } from '../hooks/useHistoryLayer'
+import type { EventsStatus } from '../hooks/useEvents'
 import { activeFilterCount } from '../utils/filters'
 import type { ConditionFilter, CourtFilters } from '../utils/filters'
 import { translateSurface } from '../utils/labels'
@@ -29,6 +30,9 @@ interface FilterPanelProps {
   onChange: (filters: CourtFilters) => void
   onReset: () => void
   onClose: () => void
+  /** Игры загружаются/недоступны — переключатель «Игра сегодня» disabled. */
+  eventsStatus: EventsStatus
+  onRetryEvents: () => void
   /** `sheet`: mobile bottom sheet; `dropdown`: desktop panel under the side-panel header. */
   variant: 'sheet' | 'dropdown'
 }
@@ -74,7 +78,13 @@ function FilterHead({ filters, onReset }: Pick<FilterPanelProps, 'filters' | 'on
   )
 }
 
-function FilterGroups({ filters, surfaces, onChange }: Pick<FilterPanelProps, 'filters' | 'surfaces' | 'onChange'>) {
+function FilterGroups({
+  filters,
+  surfaces,
+  onChange,
+  eventsStatus,
+  onRetryEvents,
+}: Pick<FilterPanelProps, 'filters' | 'surfaces' | 'onChange' | 'eventsStatus' | 'onRetryEvents'>) {
   const toggleSurface = (surface: string) => {
     const next = filters.surfaces.includes(surface)
       ? filters.surfaces.filter((s) => s !== surface)
@@ -111,6 +121,32 @@ function FilterGroups({ filters, surfaces, onChange }: Pick<FilterPanelProps, 'f
             {toggle('lit', 'Со светом', <LightIcon on size={18} />)}
             {toggle('covered', 'Крытая', <House size={18} aria-hidden="true" />)}
           </div>
+        </div>
+        <div className="option-group-field">
+          <span className="form-label">Игры</span>
+          <div className="filter-panel__chips" role="group" aria-label="Игры">
+            <button
+              type="button"
+              className="filter-toggle"
+              aria-pressed={filters.eventToday}
+              disabled={eventsStatus !== 'ready'}
+              onClick={() => onChange({ ...filters, eventToday: !filters.eventToday })}
+            >
+              <Calendar size={18} aria-hidden="true" />
+              Игра сегодня
+              {filters.eventToday && <Check size={16} weight="bold" aria-hidden="true" />}
+            </button>
+          </div>
+          {eventsStatus !== 'ready' && (
+            <p className="filter-panel__hint" aria-live="polite">
+              {eventsStatus === 'loading' ? 'Игры загружаются…' : 'Не удалось загрузить игры.'}
+              {eventsStatus === 'error' && (
+                <button type="button" className="filter-panel__retry" onClick={onRetryEvents}>
+                  Повторить
+                </button>
+              )}
+            </p>
+          )}
         </div>
         {surfaces.length > 0 && (
           <div className="option-group-field">

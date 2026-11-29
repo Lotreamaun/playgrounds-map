@@ -10,6 +10,7 @@ import { showToast } from '../hooks/useToast'
 import { useEscape } from '../hooks/useEscape'
 import RouteMenu from './RouteMenu'
 import CourtPhoto from './CourtPhoto'
+import CourtEvents from './CourtEvents'
 import CourtFeedback from './CourtFeedback'
 import ConditionBadge from './ConditionBadge'
 import LightIcon from './LightIcon'
@@ -52,9 +53,11 @@ interface CourtCardProps {
   court: Court
   layout: 'panel' | 'sheet'
   distanceKm?: number | null
+  onOpenEvent?: (eventId: number) => void
+  onCreateEvent?: () => void
 }
 
-function CourtCard({ court, layout, distanceKm = null }: CourtCardProps) {
+function CourtCard({ court, layout, distanceKm = null, onOpenEvent, onCreateEvent }: CourtCardProps) {
   const [photoOpen, setPhotoOpen] = useState(false)
 
   const title = court.name ?? `Площадка #${court.id ?? ''}`
@@ -101,6 +104,10 @@ function CourtCard({ court, layout, distanceKm = null }: CourtCardProps) {
           label={`Открыть фото ${title}`}
         />
       </div>
+
+      {court.id != null && onOpenEvent != null && onCreateEvent != null && (
+        <CourtEvents courtId={court.id} onOpenEvent={onOpenEvent} onCreateEvent={onCreateEvent} />
+      )}
 
       <ConditionBadge condition={court.condition} variant="banner" />
 

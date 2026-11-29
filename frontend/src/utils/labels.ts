@@ -35,6 +35,12 @@ export function translateCondition(value: string): string {
 
 export const NO_ADDRESS = 'Адрес не указан'
 
+export const EVENT_FORMAT_LABELS: Record<string, string> = {
+  '3x3': '3×3',
+  '5x5': '5×5',
+  free: 'Свободная игра',
+}
+
 export function lightingLabel(value: boolean): string {
   return value ? 'Свет' : 'Без света'
 }

@@ -257,6 +257,7 @@ p {
 }
 
 .court-marker__pin {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -897,7 +898,10 @@ p {
 }
 
 .court-form input[type='text'],
-.court-form textarea {
+.court-form input[type='date'],
+.court-form input[type='time'],
+.court-form textarea,
+.event-card__join input[type='text'] {
   width: 100%;
   min-height: 48px;
   padding: 10px 14px;
@@ -912,7 +916,10 @@ p {
 .court-form textarea { resize: vertical; min-height: 88px; }
 
 .court-form input[type='text']:focus,
-.court-form textarea:focus {
+.court-form input[type='date']:focus,
+.court-form input[type='time']:focus,
+.court-form textarea:focus,
+.event-card__join input[type='text']:focus {
   outline: none;
   border-color: var(--accent);
   box-shadow: 0 0 0 3px var(--accent-focus);
@@ -1023,7 +1030,8 @@ p {
   color: var(--text-secondary);
 }
 
-.court-form__message {
+.court-form__message,
+.event-card__message {
   padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-sm);
   color: var(--text-primary);
@@ -1298,6 +1306,8 @@ p {
   .court-marker__pin,
   .route-menu__caret,
   .option-group__option,
+  .court-events__nearest,
+  .court-events__row,
   .card-sheet {
     transition: none;
   }
@@ -2089,4 +2099,359 @@ p {
   .admin { padding: 0 var(--space-3) var(--space-5); }
   .admin__title { font-size: 16px; }
   .admin-court__coords { grid-template-columns: 1fr; }
+}
+
+/* ==========================================================================
+   Court events (add-court-events)
+   ========================================================================== */
+
+/* Marker badge: спортивный цвет и иконка пина сохраняются. */
+.court-marker__event {
+  position: absolute;
+  top: -5px;
+  right: -6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  color: var(--text-on-accent);
+  background: var(--accent);
+}
+
+/* Прогресс состава: информация дублируется текстом, не только цветом. */
+.event-progress {
+  display: block;
+  height: 5px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--border);
+}
+
+.event-progress > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+}
+
+/* Блок игр в карточке площадки — сразу после заголовка. */
+.court-events {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+.court-events__state {
+  font-size: 15px;
+  color: var(--text-secondary);
+}
+
+.court-events__nearest {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  min-height: 44px;
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  font: inherit;
+  color: var(--text-primary);
+  text-align: left;
+  background: var(--surface-2);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background var(--dur-fast) var(--ease-out);
+}
+
+.court-events__nearest:hover { background: var(--border); }
+
+.court-events__nearest-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.court-events__when { font-size: 15px; font-weight: 700; }
+.court-events__format { flex: none; font-size: 13px; color: var(--text-secondary); }
+.court-events__count { font-size: 15px; font-weight: 600; }
+
+.court-events__open {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.court-events__rest {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.court-events__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  border: none;
+  border-radius: var(--radius-sm);
+  font: inherit;
+  font-size: 14px;
+  color: var(--text-primary);
+  text-align: left;
+  background: transparent;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background var(--dur-fast) var(--ease-out);
+}
+
+.court-events__row:hover { background: var(--surface-2); }
+.court-events__row-count { margin-left: auto; color: var(--text-secondary); }
+.court-events__row svg { flex: none; color: var(--text-secondary); }
+.court-events__create { width: 100%; }
+
+/* Фильтр «Игра сегодня»: пояснение и retry, когда игры недоступны. */
+.filter-toggle:disabled { opacity: 0.6; cursor: default; }
+
+.filter-panel__hint {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.filter-panel__retry {
+  min-height: 44px;
+  padding: 0 var(--space-1);
+  border: none;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  background: none;
+  cursor: pointer;
+}
+
+/* Карточка игры в шторке/панели. */
+.event-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.event-card__back {
+  align-self: flex-start;
+  min-height: 44px;
+  margin: -8px 0 0 -12px;
+  padding: 0 var(--space-3) 0 var(--space-2);
+}
+
+.event-card__kicker { font-size: 14px; color: var(--text-secondary); }
+
+.event-card__title {
+  margin: -8px 0 0;
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.event-card__banner {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 10px var(--space-3);
+  border-radius: var(--radius-sm);
+  font-size: 15px;
+  font-weight: 600;
+  background: var(--surface-2);
+}
+
+.event-card__banner--cancelled {
+  background: var(--feedback-error-bg);
+  border-left: 3px solid var(--feedback-error);
+}
+
+.event-card__count {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.event-card__count strong { font-size: 27px; font-weight: 750; }
+.event-card__count span { font-size: 14px; color: var(--text-secondary); }
+
+.event-card__comment {
+  padding: 10px var(--space-3);
+  border-radius: var(--radius-md);
+  font-size: 15px;
+  line-height: 1.5;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  background: var(--surface-2);
+}
+
+.event-card__participants-title {
+  margin: 0 0 var(--space-2);
+  font-size: 13px;
+  font-weight: 650;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+.event-card__people {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.event-card__person {
+  padding: 6px 10px;
+  border-radius: var(--radius-pill);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+  background: var(--surface-2);
+}
+
+.event-card__joined {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  align-self: flex-start;
+  padding: 6px var(--space-3);
+  border-radius: var(--radius-pill);
+  font-size: 14px;
+  font-weight: 600;
+  background: var(--surface-2);
+}
+
+.event-card__hint {
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--text-secondary);
+}
+
+.event-card__join {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+}
+
+/* Sticky CTA резервирует место в потоке — содержимое не перекрывается. */
+.event-card__actions {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+  padding: var(--space-3) 0 4px;
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.side-panel .event-card__actions { background: var(--bg); }
+
+.event-card__primary { flex: 1; }
+.event-card__cancel { color: var(--feedback-error); }
+
+.event-card__share {
+  flex: none;
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+}
+
+.event-card__confirm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border-left: 3px solid var(--feedback-error);
+  border-radius: var(--radius-sm);
+  font-size: 15px;
+  background: var(--feedback-error-bg);
+}
+
+.event-card__confirm-actions { display: flex; gap: var(--space-2); }
+.event-card__confirm-actions .btn { flex: 1; }
+
+.btn-danger { background: var(--feedback-error); color: var(--bg); }
+.btn-danger:hover { opacity: 0.9; }
+
+.event-card__state {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-4) 0;
+  font-size: 15px;
+  color: var(--text-secondary);
+}
+
+.event-card__state-title { font-size: 17px; font-weight: 600; color: var(--text-primary); }
+
+/* Форма игры переиспользует стили court-form; добавляются только новые поля. */
+.event-form__court {
+  margin: -8px 0 0;
+  font-size: 14px;
+  color: var(--text-secondary);
+}
+
+.event-form__fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.event-form__fields:disabled { opacity: 0.7; }
+
+.event-form__grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+}
+
+.event-form__stepper {
+  display: grid;
+  grid-template-columns: 44px 1fr 44px;
+  align-items: center;
+  min-height: 48px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  text-align: center;
+  background: var(--surface);
+}
+
+.event-form__stepper strong { font-size: 16px; }
+
+.event-form__note {
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--text-secondary);
 }

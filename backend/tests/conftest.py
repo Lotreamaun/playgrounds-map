@@ -30,6 +30,12 @@ os.environ["LOGIN_LOCKOUT_SECONDS"] = "60"
 os.environ["REPORT_MAX_PER_WINDOW"] = "5"
 os.environ["REPORT_WINDOW_SECONDS"] = "600"
 os.environ["CORS_ORIGINS"] = "http://localhost:5173"
+os.environ["EVENT_MAX_PER_WINDOW"] = "5"
+os.environ["EVENT_WINDOW_SECONDS"] = "600"
+os.environ["PARTICIPATION_MAX_PER_WINDOW"] = "30"
+os.environ["PARTICIPATION_WINDOW_SECONDS"] = "600"
+os.environ["VISITOR_SESSION_MAX_PER_WINDOW"] = "10"
+os.environ["VISITOR_SESSION_WINDOW_SECONDS"] = "600"
 
 sys.path.insert(0, str(BACKEND_DIR))
 
@@ -56,6 +62,12 @@ def fresh_db():
     admin_router.login_lockout._failures.clear()
     admin_router.login_lockout._locked_until.clear()
     reports_router.report_limiter._events.clear()
+    from app.routers import events as events_router
+    from app.routers import visitor as visitor_router
+
+    visitor_router.session_limiter._events.clear()
+    events_router.event_creation_limiter._events.clear()
+    events_router.participation_limiter._events.clear()
     yield
 
 
@@ -83,6 +95,22 @@ def admin_client(client: TestClient) -> TestClient:
 def db_session() -> Session:
     with Session(engine) as session:
         yield session
+
+
+@pytest.fixture()
+def make_visitor():
+    """Клиент с созданной браузерной сессией и заголовком CSRF (add-court-events)."""
+
+    def _make(nickname: str = "Игрок") -> TestClient:
+        visitor = TestClient(main_module.app)
+        response = visitor.post("/visitor/session", json={"nickname": nickname})
+        assert response.status_code == 200, response.text
+        csrf = visitor.cookies.get("visitor_csrf")
+        assert csrf is not None
+        visitor.headers.update({"X-CSRF-Token": csrf})
+        return visitor
+
+    return _make
 
 
 @pytest.fixture()

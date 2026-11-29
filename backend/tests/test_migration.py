@@ -73,7 +73,15 @@ def test_migration_preserves_existing_courts_and_ids(tmp_path, monkeypatch):
         # Новые таблицы созданы добавочной миграцией.
         inspector = database.inspect(legacy_engine)
         tables = set(inspector.get_table_names())
-        assert {"courts", "court_reports", "admin_actions", "delivery_jobs"} <= tables
+        assert {
+            "courts",
+            "court_reports",
+            "admin_actions",
+            "delivery_jobs",
+            "visitor_sessions",
+            "court_events",
+            "event_participants",
+        } <= tables
         columns = {col["name"] for col in inspector.get_columns("courts")}
         assert {"is_hidden", "is_photo_published"} <= columns
 
