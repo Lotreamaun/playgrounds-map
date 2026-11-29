@@ -1,6 +1,6 @@
 import { useId, useState } from 'react'
 import type { FormEvent } from 'react'
-import { Flag, PencilSimple } from '@phosphor-icons/react'
+import { Flag, NotePencil } from '@phosphor-icons/react'
 import type { Court } from '../services/api'
 import { submitCourtReport } from '../services/adminApi'
 import type { ComplaintTarget, CorrectionField } from '../types/admin'
@@ -125,9 +125,10 @@ function CourtFeedback({ court }: { court: Court }) {
       {mode == null && (
         <div className="court-feedback__trigger">
           <button type="button" className="btn btn-ghost court-feedback__btn" onClick={startCorrection}>
-            <PencilSimple size={16} aria-hidden="true" />
+            <NotePencil size={16} aria-hidden="true" />
             Исправить данные
           </button>
+          <span className="court-feedback__sep" aria-hidden="true" />
           <button type="button" className="btn btn-ghost court-feedback__btn" onClick={startComplaint}>
             <Flag size={16} aria-hidden="true" />
             Пожаловаться
